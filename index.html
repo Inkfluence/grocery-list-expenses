@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Grocery List</title>
+<style>
+:root{font:16px system-ui;color:#20292b;background:#f3f4ed}*{box-sizing:border-box}body{margin:0}main{max-width:640px;margin:clamp(32px,9vh,96px) auto;padding:0 20px}h1{font-size:clamp(44px,10vw,72px);line-height:1;margin:10px 0 12px;letter-spacing:-.07em}.eyebrow{font-size:.78rem;font-weight:750;letter-spacing:.17em;color:#365c4a}p{color:#4d5d58}.board{background:#fffefa;border:1px solid #dce0d3;border-radius:24px;padding:clamp(14px,4vw,28px);box-shadow:0 18px 60px #2235250c;margin-top:28px}form,.bar,li{display:flex;align-items:center;gap:10px}form input{flex:1;min-width:0;border:1px solid #8c9f94;border-radius:12px;padding:12px;background:white}button,input{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:10px 14px;color:#254237;background:#e8eee6;min-height:44px}button:hover{filter:brightness(.94)}button.primary,button[aria-pressed=true]{background:#245442;color:white}button:focus-visible,input:focus-visible{outline:3px solid #b57938;outline-offset:3px}.bar{margin-top:18px;flex-wrap:wrap}#count{margin-left:auto;font-size:.9rem}ul{list-style:none;padding:0;margin-bottom:0}li{padding:9px 0;border-top:1px solid #e6e9df}li label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer}li input{width:20px;height:20px;flex:none;accent-color:#245442}li input:checked+span{text-decoration:line-through;color:#65746e}.hint{font-size:.88rem}.empty{padding:15px 0}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+</style>
+<main><header><div class="eyebrow">SHOPPING CHECKLIST</div><h1>Grocery List</h1><p>Add what you need, then tick it off as you shop.</p></header>
+<section class="board" aria-label="To-do list"><form id="add"><label class="sr" for="task">New grocery item</label><input id="task" required maxlength="160" placeholder="What do you need to buy?" autocomplete="off"><button class="primary">Add item</button></form>
+<div class="bar" aria-label="Filter tasks"><button data-filter="all" aria-pressed="true">All</button><button data-filter="active" aria-pressed="false">Active</button><button data-filter="done" aria-pressed="false">Done</button><span id="count" aria-live="polite"></span></div><p id="empty" class="empty"></p><ul id="list"></ul><p id="warning" role="status" hidden>Storage is unavailable. Changes won’t survive a reload.</p></section><p class="hint">Tasks stay in this browser. They aren’t uploaded or synced between devices.</p></main>
+<script>
+'use strict';
+const key='grocery-list:v1', q=s=>document.querySelector(s), list=q('#list'), field=q('#task'), warning=q('#warning');
+let tasks=[], filter='all';
+try { const saved=JSON.parse(localStorage.getItem(key)||'[]'); if(Array.isArray(saved)) tasks=saved.filter(t=>t&&typeof t.text==='string'&&typeof t.id==='string'&&typeof t.done==='boolean'); } catch(_){}
+function save(){try{localStorage.setItem(key,JSON.stringify(tasks));warning.hidden=true}catch(_){warning.hidden=false}}
+function render(){
+ list.replaceChildren();
+ const visible=tasks.filter(t=>filter==='all'||(filter==='done'?t.done:!t.done));
+ const n=tasks.filter(t=>!t.done).length;
+ q('#count').textContent=n+' left';
+ q('#empty').hidden=visible.length>0;
+ q('#empty').textContent=filter==='done'?'No completed tasks yet.':filter==='active'?'No active tasks.':'Add your first grocery item above.';
+ for(const t of visible){
+  const li=document.createElement('li'), label=document.createElement('label'), check=document.createElement('input'), span=document.createElement('span'), del=document.createElement('button');
+  check.type='checkbox';check.checked=t.done;span.textContent=t.text;
+  del.type='button';del.textContent='Delete';del.setAttribute('aria-label','Delete '+t.text);
+  check.onchange=()=>{t.done=check.checked;save();render();(filter==='all'?Array.from(list.querySelectorAll('input')).find(e=>e.dataset.id===t.id):q('[aria-pressed=true]'))?.focus()};check.dataset.id=t.id;
+  del.onclick=()=>{tasks=tasks.filter(x=>x.id!==t.id);save();render();field.focus()};
+  label.append(check,span);li.append(label,del);list.append(li);
+ }
+}
+q('#add').onsubmit=e=>{e.preventDefault();const value=field.value.trim();if(!value){field.focus();return}tasks.push({id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random(),text:value,done:false});if(filter==='done')q('[data-filter=all]').click();save();render();field.value='';field.focus()};
+for(const b of document.querySelectorAll('[data-filter]')) b.onclick=()=>{filter=b.dataset.filter;for(const x of document.querySelectorAll('[data-filter]'))x.setAttribute('aria-pressed',String(x===b));render()};
+render();
+</script></html>
